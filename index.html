@@ -1,0 +1,456 @@
+import React, { useState, useEffect } from 'react';
+import { Flame, Snowflake, Trophy, RotateCcw, BookOpen, Zap } from 'lucide-react';
+
+const ThermodynamicsGame = () => {
+  const [gameState, setGameState] = useState('menu'); // menu, playing, result
+  const [currentCard, setCurrentCard] = useState(0);
+  const [score, setScore] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [difficulty, setDifficulty] = useState('easy');
+  const [showAnswer, setShowAnswer] = useState(false);
+  const [selectedAnswer, setSelectedAnswer] = useState(null);
+  const [usedCards, setUsedCards] = useState([]);
+
+  const flashcards = {
+    easy: [
+      {
+        question: "O que é uma máquina térmica?",
+        options: [
+          "Dispositivo que converte energia térmica em trabalho mecânico",
+          "Dispositivo que só produz calor",
+          "Aparelho que mede temperatura",
+          "Motor que não precisa de combustível"
+        ],
+        correct: 0,
+        explanation: "Máquinas térmicas convertem calor em trabalho útil, como motores de carros e usinas."
+      },
+      {
+        question: "Qual a unidade de temperatura no Sistema Internacional?",
+        options: ["Celsius (°C)", "Fahrenheit (°F)", "Kelvin (K)", "Rankine (°R)"],
+        correct: 2,
+        explanation: "Kelvin é a unidade SI. Conversão: T(K) = T(°C) + 273"
+      },
+      {
+        question: "O que acontece quando um gás se expande?",
+        options: [
+          "Recebe trabalho (W < 0)",
+          "Realiza trabalho (W > 0)",
+          "Não há trabalho envolvido",
+          "Perde toda sua energia"
+        ],
+        correct: 1,
+        explanation: "Na expansão, o gás empurra o ambiente, realizando trabalho positivo."
+      },
+      {
+        question: "Qual transformação ocorre com temperatura constante?",
+        options: ["Isobárica", "Isocórica", "Isotérmica", "Adiabática"],
+        correct: 2,
+        explanation: "Isotérmica: temperatura constante. O gás troca calor com o meio para manter T constante."
+      },
+      {
+        question: "Na 1ª Lei da Termodinâmica (Q = ΔU + W), o que é Q?",
+        options: [
+          "Trabalho realizado",
+          "Calor trocado pelo sistema",
+          "Energia cinética",
+          "Temperatura"
+        ],
+        correct: 1,
+        explanation: "Q é o calor trocado. Se Q > 0, o sistema recebe calor; se Q < 0, cede calor."
+      }
+    ],
+    medium: [
+      {
+        question: "Um gás a 2×10⁵ Pa expande de 0,001 m³ para 0,003 m³. Qual o trabalho?",
+        options: ["200 J", "400 J", "600 J", "800 J"],
+        correct: 1,
+        explanation: "W = P × ΔV = 2×10⁵ × (0,003 - 0,001) = 2×10⁵ × 0,002 = 400 J"
+      },
+      {
+        question: "Uma máquina recebe 500 J e rejeita 300 J. Qual seu rendimento?",
+        options: ["30%", "40%", "50%", "60%"],
+        correct: 1,
+        explanation: "η = W/Qq = (500-300)/500 = 200/500 = 0,4 = 40%"
+      },
+      {
+        question: "Qual transformação tem trabalho W = 0?",
+        options: ["Isotérmica", "Isobárica", "Isocórica", "Adiabática"],
+        correct: 2,
+        explanation: "Isocórica/isovolumétrica: volume constante, então ΔV = 0 e W = P×ΔV = 0"
+      },
+      {
+        question: "Converta 127°C para Kelvin:",
+        options: ["300 K", "350 K", "400 K", "450 K"],
+        correct: 2,
+        explanation: "T(K) = T(°C) + 273 = 127 + 273 = 400 K"
+      },
+      {
+        question: "Na transformação adiabática, qual valor de Q?",
+        options: ["Q > 0", "Q < 0", "Q = 0", "Q = ΔU"],
+        correct: 2,
+        explanation: "Adiabática: sem troca de calor com o meio, portanto Q = 0"
+      }
+    ],
+    hard: [
+      {
+        question: "Motor opera entre 127°C e 27°C. Rendimento máximo de Carnot?",
+        options: ["20%", "25%", "30%", "35%"],
+        correct: 1,
+        explanation: "Tq=400K, Tf=300K. η=(1-300/400)×100% = (1-0,75)×100% = 25%"
+      },
+      {
+        question: "Por que é impossível atingir 100% de eficiência?",
+        options: [
+          "Falta de tecnologia avançada",
+          "Seria necessário Tf = 0 K (impossível fisicamente)",
+          "Os materiais não suportam",
+          "Por causa do atrito apenas"
+        ],
+        correct: 1,
+        explanation: "η=100% requer Tf=0K (zero absoluto), que é fisicamente inatingível pela 3ª Lei da Termodinâmica."
+      },
+      {
+        question: "Qual inovação de James Watt aumentou a eficiência da máquina a vapor?",
+        options: [
+          "Uso de carvão de melhor qualidade",
+          "Condensador separado do cilindro",
+          "Cilindros maiores",
+          "Pressão mais alta"
+        ],
+        correct: 1,
+        explanation: "O condensador separado manteve o cilindro sempre quente, reduzindo perdas térmicas."
+      },
+      {
+        question: "Motor de avião (327°C) vs carro (87°C), ambiente 27°C. Diferença de rendimento?",
+        options: [
+          "Avião ~2× mais eficiente",
+          "Avião ~3× mais eficiente",
+          "Mesma eficiência",
+          "Carro mais eficiente"
+        ],
+        correct: 1,
+        explanation: "Avião: 50%, Carro: ~17%. Razão: 50/17 ≈ 3× mais eficiente devido à maior Tq."
+      },
+      {
+        question: "Segundo a 2ª Lei da Termodinâmica, o que sempre ocorre?",
+        options: [
+          "100% do calor vira trabalho",
+          "Sempre há calor rejeitado para fonte fria",
+          "A energia se perde",
+          "O trabalho é maior que o calor absorvido"
+        ],
+        correct: 1,
+        explanation: "É impossível converter 100% do calor em trabalho. Sempre haverá Qf > 0."
+      }
+    ]
+  };
+
+  const startGame = (level) => {
+    setDifficulty(level);
+    setGameState('playing');
+    setScore(0);
+    setStreak(0);
+    setCurrentCard(0);
+    setUsedCards([]);
+    setShowAnswer(false);
+    setSelectedAnswer(null);
+  };
+
+  const handleAnswer = (index) => {
+    if (showAnswer) return;
+    
+    setSelectedAnswer(index);
+    setShowAnswer(true);
+    
+    const cards = flashcards[difficulty];
+    const isCorrect = index === cards[currentCard].correct;
+    
+    if (isCorrect) {
+      setScore(score + (10 + streak * 2));
+      setStreak(streak + 1);
+    } else {
+      setStreak(0);
+    }
+  };
+
+  const nextCard = () => {
+    const cards = flashcards[difficulty];
+    const newUsed = [...usedCards, currentCard];
+    
+    if (newUsed.length >= cards.length) {
+      setGameState('result');
+      return;
+    }
+    
+    let nextIndex;
+    do {
+      nextIndex = Math.floor(Math.random() * cards.length);
+    } while (newUsed.includes(nextIndex));
+    
+    setCurrentCard(nextIndex);
+    setUsedCards(newUsed);
+    setShowAnswer(false);
+    setSelectedAnswer(null);
+  };
+
+  const resetGame = () => {
+    setGameState('menu');
+    setScore(0);
+    setStreak(0);
+    setCurrentCard(0);
+    setUsedCards([]);
+    setShowAnswer(false);
+    setSelectedAnswer(null);
+  };
+
+  const cards = flashcards[difficulty];
+  const currentQuestion = cards[currentCard];
+  const progress = ((usedCards.length + 1) / cards.length) * 100;
+
+  if (gameState === 'menu') {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-orange-50 via-red-50 to-purple-50 p-6 flex items-center justify-center">
+        <div className="max-w-2xl w-full bg-white rounded-2xl shadow-2xl p-8">
+          <div className="text-center mb-8">
+            <div className="flex justify-center mb-4">
+              <div className="relative">
+                <Flame className="w-20 h-20 text-orange-500" />
+                <Snowflake className="w-12 h-12 text-blue-400 absolute -bottom-2 -right-2" />
+              </div>
+            </div>
+            <h1 className="text-4xl font-bold text-gray-800 mb-2">Termodinâmica Game</h1>
+            <p className="text-gray-600">Teste seus conhecimentos sobre máquinas térmicas!</p>
+          </div>
+
+          <div className="space-y-4">
+            <button
+              onClick={() => startGame('easy')}
+              className="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-4 px-6 rounded-xl transition-all transform hover:scale-105 flex items-center justify-between"
+            >
+              <span className="text-xl">🌱 Básico</span>
+              <span className="text-sm">Conceitos fundamentais</span>
+            </button>
+            
+            <button
+              onClick={() => startGame('medium')}
+              className="w-full bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-4 px-6 rounded-xl transition-all transform hover:scale-105 flex items-center justify-between"
+            >
+              <span className="text-xl">⚡ Intermediário</span>
+              <span className="text-sm">Cálculos e aplicações</span>
+            </button>
+            
+            <button
+              onClick={() => startGame('hard')}
+              className="w-full bg-red-500 hover:bg-red-600 text-white font-bold py-4 px-6 rounded-xl transition-all transform hover:scale-105 flex items-center justify-between"
+            >
+              <span className="text-xl">🔥 Avançado</span>
+              <span className="text-sm">Carnot e desafios</span>
+            </button>
+          </div>
+
+          <div className="mt-8 p-4 bg-blue-50 rounded-lg">
+            <div className="flex items-start gap-3">
+              <BookOpen className="w-5 h-5 text-blue-600 mt-0.5" />
+              <div className="text-sm text-gray-700">
+                <p className="font-semibold mb-1">Como jogar:</p>
+                <ul className="list-disc list-inside space-y-1 text-xs">
+                  <li>Escolha um nível de dificuldade</li>
+                  <li>Responda as questões sobre termodinâmica</li>
+                  <li>Acertos consecutivos aumentam sua pontuação!</li>
+                  <li>Revise as explicações após cada resposta</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (gameState === 'result') {
+    const maxScore = cards.length * 10;
+    const percentage = (score / maxScore) * 100;
+    
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-purple-50 via-pink-50 to-orange-50 p-6 flex items-center justify-center">
+        <div className="max-w-2xl w-full bg-white rounded-2xl shadow-2xl p-8">
+          <div className="text-center">
+            <Trophy className="w-24 h-24 text-yellow-500 mx-auto mb-4" />
+            <h2 className="text-4xl font-bold text-gray-800 mb-2">Parabéns!</h2>
+            <p className="text-gray-600 mb-6">Você completou o desafio!</p>
+            
+            <div className="bg-gradient-to-r from-purple-100 to-pink-100 rounded-xl p-6 mb-6">
+              <div className="text-6xl font-bold text-purple-600 mb-2">{score}</div>
+              <div className="text-gray-700">pontos totais</div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 mb-6">
+              <div className="bg-blue-50 rounded-lg p-4">
+                <div className="text-2xl font-bold text-blue-600">{percentage.toFixed(0)}%</div>
+                <div className="text-sm text-gray-600">Aproveitamento</div>
+              </div>
+              <div className="bg-green-50 rounded-lg p-4">
+                <div className="text-2xl font-bold text-green-600">{cards.length}</div>
+                <div className="text-sm text-gray-600">Questões</div>
+              </div>
+            </div>
+
+            <div className="mb-6">
+              {percentage >= 80 && (
+                <div className="bg-green-100 border-l-4 border-green-500 p-4 rounded">
+                  <p className="text-green-700 font-semibold">🎉 Excelente! Você domina o conteúdo!</p>
+                </div>
+              )}
+              {percentage >= 50 && percentage < 80 && (
+                <div className="bg-yellow-100 border-l-4 border-yellow-500 p-4 rounded">
+                  <p className="text-yellow-700 font-semibold">👍 Bom trabalho! Continue praticando!</p>
+                </div>
+              )}
+              {percentage < 50 && (
+                <div className="bg-orange-100 border-l-4 border-orange-500 p-4 rounded">
+                  <p className="text-orange-700 font-semibold">💪 Revise o material e tente novamente!</p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex gap-4">
+              <button
+                onClick={resetGame}
+                className="flex-1 bg-gray-500 hover:bg-gray-600 text-white font-bold py-3 px-6 rounded-xl transition-all"
+              >
+                Menu Principal
+              </button>
+              <button
+                onClick={() => startGame(difficulty)}
+                className="flex-1 bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-bold py-3 px-6 rounded-xl transition-all flex items-center justify-center gap-2"
+              >
+                <RotateCcw className="w-5 h-5" />
+                Jogar Novamente
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 p-6">
+      <div className="max-w-3xl mx-auto">
+        {/* Header */}
+        <div className="bg-white rounded-xl shadow-lg p-4 mb-6">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-3">
+              <Zap className="w-6 h-6 text-yellow-500" />
+              <div>
+                <div className="text-sm text-gray-500">Pontuação</div>
+                <div className="text-2xl font-bold text-gray-800">{score}</div>
+              </div>
+            </div>
+            
+            <div className="flex items-center gap-3">
+              <div className="text-right">
+                <div className="text-sm text-gray-500">Sequência</div>
+                <div className="text-2xl font-bold text-orange-500">{streak}🔥</div>
+              </div>
+            </div>
+          </div>
+          
+          <div className="w-full bg-gray-200 rounded-full h-3">
+            <div 
+              className="bg-gradient-to-r from-blue-500 to-purple-500 h-3 rounded-full transition-all duration-500"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+          <div className="text-xs text-gray-500 text-center mt-1">
+            Questão {usedCards.length + 1} de {cards.length}
+          </div>
+        </div>
+
+        {/* Question Card */}
+        <div className="bg-white rounded-2xl shadow-2xl p-8">
+          <div className="mb-6">
+            <div className="inline-block px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-sm font-semibold mb-4">
+              {difficulty === 'easy' ? '🌱 Básico' : difficulty === 'medium' ? '⚡ Intermediário' : '🔥 Avançado'}
+            </div>
+            <h3 className="text-2xl font-bold text-gray-800 mb-4">
+              {currentQuestion.question}
+            </h3>
+          </div>
+
+          <div className="space-y-3 mb-6">
+            {currentQuestion.options.map((option, index) => {
+              let bgColor = 'bg-gray-50 hover:bg-gray-100';
+              let borderColor = 'border-gray-200';
+              
+              if (showAnswer) {
+                if (index === currentQuestion.correct) {
+                  bgColor = 'bg-green-100';
+                  borderColor = 'border-green-500';
+                } else if (index === selectedAnswer) {
+                  bgColor = 'bg-red-100';
+                  borderColor = 'border-red-500';
+                }
+              } else if (selectedAnswer === index) {
+                bgColor = 'bg-blue-100';
+                borderColor = 'border-blue-500';
+              }
+              
+              return (
+                <button
+                  key={index}
+                  onClick={() => handleAnswer(index)}
+                  disabled={showAnswer}
+                  className={`w-full text-left p-4 rounded-xl border-2 ${borderColor} ${bgColor} transition-all transform hover:scale-102 ${!showAnswer && 'hover:shadow-md'}`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex-shrink-0 w-8 h-8 rounded-full bg-white flex items-center justify-center font-bold text-gray-700">
+                      {String.fromCharCode(65 + index)}
+                    </div>
+                    <div className="flex-1 font-medium text-gray-800">{option}</div>
+                    {showAnswer && index === currentQuestion.correct && (
+                      <span className="text-2xl">✓</span>
+                    )}
+                    {showAnswer && index === selectedAnswer && index !== currentQuestion.correct && (
+                      <span className="text-2xl">✗</span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {showAnswer && (
+            <div className="mb-6">
+              <div className={`p-4 rounded-xl ${selectedAnswer === currentQuestion.correct ? 'bg-green-50 border-l-4 border-green-500' : 'bg-orange-50 border-l-4 border-orange-500'}`}>
+                <div className="font-bold text-gray-800 mb-2">
+                  {selectedAnswer === currentQuestion.correct ? '🎉 Correto!' : '📚 Explicação:'}
+                </div>
+                <p className="text-gray-700">{currentQuestion.explanation}</p>
+              </div>
+            </div>
+          )}
+
+          <div className="flex gap-4">
+            <button
+              onClick={resetGame}
+              className="px-6 py-3 bg-gray-300 hover:bg-gray-400 text-gray-700 font-bold rounded-xl transition-all"
+            >
+              Sair
+            </button>
+            {showAnswer && (
+              <button
+                onClick={nextCard}
+                className="flex-1 bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 text-white font-bold py-3 px-6 rounded-xl transition-all transform hover:scale-105"
+              >
+                {usedCards.length + 1 >= cards.length ? 'Ver Resultado' : 'Próxima Questão →'}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default ThermodynamicsGame;
